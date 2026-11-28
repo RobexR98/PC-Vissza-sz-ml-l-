@@ -11,7 +11,7 @@
          Formátum: "June 25, 2027 00:00:00"
          ============================================================ -->
     <script>
-        const VERZIO = "v5-mappa-nelkul";   // ha ?debug-gal ezt látod, az új fájl fut
+        const VERZIO = "v6-ev";   // ha ?debug-gal ezt látod, az új fájl fut
         const MEGJELENES_DATUMA = "November 28, 2029 15:2:30";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
         const KEZDO_DATUM       = "November 28, 2026 12:2:30"; // innen indul a százalékcsík (1. trailer)
         const KEP_MAPPA         = "";                       // a képek mappája; ÜRESEN: a képek a főmappában vannak (mint a logó)
@@ -20,7 +20,7 @@
         const KEP_KEVERES       = true;                     // véletlen sorrend (false: névsor szerint)
         const GITHUB_FELHASZNALO = "";                      // általában üresen hagyható, a cím alapján kitalálja
         const GITHUB_REPO        = "";                      // általában üresen hagyható
-        const KEP_VALTAS_MP     = 16;                        // hány másodpercenként váltson képet
+        const KEP_VALTAS_MP     = 16;                       // hány másodpercenként váltson képet
         const ZENE_1            = "zene.mp3";               // ez és a zene3 váltja egymást folyamatosan
         const ZENE_3            = "zene3.mp3";
         const ZENE_2            = "zene2.mp3";              // az utolsó X percben szól (ismétlődik)
@@ -31,7 +31,7 @@
         :root {
             --pink: #e066ff;
             --gta-gradient: linear-gradient(180deg, #ffb340 0%, #ff4f8b 55%, #b44cff 100%);
-            --dw: clamp(17px, 5.4vw, 40px);   /* számjegy szélesség */
+            --dw: clamp(15px, 4.6vw, 40px);   /* számjegy szélesség */
             --dh: calc(var(--dw) * 1.5);      /* számjegy magasság */
         }
 
@@ -333,7 +333,7 @@
         const progressPercent= document.getElementById('progress-percent');
         const progressTitle  = document.getElementById('progress-title');
 
-        const UNITS = ["HÓNAP", "HÉT", "NAP", "ÓRA", "PERC", "MÁSODPERC"];
+        const UNITS = ["ÉV", "HÓNAP", "HÉT", "NAP", "ÓRA", "PERC", "MÁSODPERC"];
         let previousValues = {};
         let interval = null;
         let currentMusicFile = null;
@@ -615,11 +615,12 @@
             }
 
             const msSecond = 1000, msMinute = 60000, msHour = 3600000, msDay = 86400000;
-            const msWeek = msDay * 7, msMonth = msDay * 30.4375;
+            const msWeek = msDay * 7, msMonth = msDay * 30.4375, msYear = msMonth * 12;
 
             let t = remainingMs;
             const values = [
-                Math.floor(t / msMonth),
+                Math.floor(t / msYear),
+                Math.floor((t %= msYear) / msMonth),
                 Math.floor((t %= msMonth) / msWeek),
                 Math.floor((t %= msWeek) / msDay),
                 Math.floor((t %= msDay) / msHour),
@@ -646,7 +647,7 @@
             interval = setInterval(updateCountdown, 1000);
         } else {
             // Nincs még hivatalos dátum
-            setValues([0, 0, 0, 0, 0, 0], true);
+            setValues([0, 0, 0, 0, 0, 0, 0], true);
             dateNote.textContent = 'A hivatalos megjelenési dátum bejelentésre vár';
             progressTitle.textContent = 'Hivatalos bejelentésre várunk';
             setProgress(0);
