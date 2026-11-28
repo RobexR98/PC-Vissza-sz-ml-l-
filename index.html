@@ -11,9 +11,9 @@
          Formátum: "June 25, 2027 00:00:00"
          ============================================================ -->
     <script>
-        const VERZIO = "v7-gta-zene";   // ha ?debug-gal ezt látod, az új fájl fut
+        const VERZIO = "v8-szin-naptar";   // ha ?debug-gal ezt látod, az új fájl fut
         const MEGJELENES_DATUMA = "November 28, 2029 15:2:30";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
-        const KEZDO_DATUM       = "November 28, 2026 15:2:30"; // innen indul a százalékcsík (1. trailer)
+        const KEZDO_DATUM       = "November 28, 2026 12:2:30"; // innen indul a százalékcsík (1. trailer)
         const KEP_MAPPA         = "";                       // a képek mappája; ÜRESEN: a képek a főmappában vannak (mint a logó)
         const KEPEK             = [];                       // üresen: 1.jpg, 2.jpg, 3.png ... automatikusan; vagy pl. ["a.jpg","b.png"]
         const KEP_KIHAGY        = ["gta6_logo.png"];        // ezeket a képeket NEM használja háttérnek (pl. a logót)
@@ -24,14 +24,35 @@
         const ZENE_3            = "zene3.mp3";              // ezzel indul az első látogatáskor
         const ZENE_1            = "zene.mp3";               // a zene3 után ez jön, aztán újra a zene3 ... (folyamatosan)
         const ZENE_2            = "zene2.mp3";              // az utolsó X percben szól (ismétlődik)
+        const TEMA              = "naplemente";             // színek: "naplemente", "neon", "vice" (rózsaszín-türkiz), "vilagos"
         const ELOL_NULLAK_ELREJT = true;                    // true: a 0 értékű legnagyobb egységek (pl. ÉV, HÓNAP) eltűnnek, amíg nincs értékük; false: mindig mind látszik
         const ZENE_2_UTOLSO_PERC = 30;                      // lejárat után nem szól semmi
+
+        // ---- színtémák (a fenti TEMA alapján) ----
+        const TEMAK = {
+            naplemente: { g1: "#ffd56b", g2: "#ff8a4c", g3: "#ff3f8e", accent: "#ff5a8f", glow: "rgba(255,90,140,0.55)",  soft: "rgba(255,90,140,0.22)",  border: "rgba(255,150,150,0.40)" },
+            neon:       { g1: "#ff8be0", g2: "#c35bff", g3: "#6c63ff", accent: "#c35bff", glow: "rgba(195,91,255,0.55)",  soft: "rgba(195,91,255,0.22)",  border: "rgba(200,130,255,0.40)" },
+            vice:       { g1: "#ff7ccd", g2: "#c29bff", g3: "#35e4e0", accent: "#ff7ccd", glow: "rgba(255,124,205,0.50)", soft: "rgba(255,124,205,0.20)", border: "rgba(255,140,210,0.40)" },
+            vilagos:    { g1: "#ffffff", g2: "#ffd9ec", g3: "#ff8fc4", accent: "#ff8fc4", glow: "rgba(255,143,196,0.50)", soft: "rgba(255,143,196,0.20)", border: "rgba(255,200,230,0.45)" }
+        };
+        (function () {
+            const t = TEMAK[TEMA] || TEMAK.naplemente;
+            const r = document.documentElement.style;
+            r.setProperty('--g1', t.g1); r.setProperty('--g2', t.g2); r.setProperty('--g3', t.g3);
+            r.setProperty('--accent', t.accent); r.setProperty('--glow', t.glow);
+            r.setProperty('--glow-soft', t.soft); r.setProperty('--border', t.border);
+        })();
     </script>
 
     <style>
         :root {
             --pink: #e066ff;
-            --gta-gradient: linear-gradient(180deg, #ffb340 0%, #ff4f8b 55%, #b44cff 100%);
+            --g1: #ffd56b; --g2: #ff8a4c; --g3: #ff3f8e;
+            --accent: #ff5a8f;
+            --glow: rgba(255,90,140,0.55);
+            --glow-soft: rgba(255,90,140,0.22);
+            --border: rgba(255,150,150,0.40);
+            --gta-gradient: linear-gradient(180deg, var(--g1) 0%, var(--g2) 50%, var(--g3) 100%);
             --dw: clamp(15px, 4.6vw, 40px);   /* számjegy szélesség */
             --dh: calc(var(--dw) * 1.5);      /* számjegy magasság */
         }
@@ -139,8 +160,8 @@
             overflow: hidden;
             border-radius: 5px;
             background-color: rgba(0, 0, 0, 0.3);
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 79, 139, 0.25);
-            border: 1px solid rgba(255, 130, 190, 0.35);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5), 0 0 14px var(--glow-soft);
+            border: 1px solid var(--border);
             backdrop-filter: blur(3px);
         }
 
@@ -168,8 +189,8 @@
             justify-content: center;
             gap: 10px;
             background-color: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 130, 190, 0.35);
-            box-shadow: 0 0 14px rgba(255, 79, 139, 0.2);
+            border: 1px solid var(--border);
+            box-shadow: 0 0 14px var(--glow-soft);
             padding: 8px 18px;
             border-radius: 10px;
             backdrop-filter: blur(5px);
@@ -177,7 +198,7 @@
             color: #fff;
             font-size: clamp(12px, 3vw, 16px);
         }
-        .volume-control input[type="range"] { width: clamp(100px, 30vw, 150px); cursor: pointer; accent-color: #ff4f8b; }
+        .volume-control input[type="range"] { width: clamp(100px, 30vw, 150px); cursor: pointer; accent-color: var(--accent); }
 
         /* --- MEGJELENT FELIRAT --- */
         .released-big {
@@ -203,7 +224,7 @@
             background: rgba(0, 0, 0, 0.25);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
-            border-top: 1px solid rgba(255, 130, 190, 0.35);
+            border-top: 1px solid var(--border);
         }
 
         #progress-head {
@@ -226,7 +247,7 @@
             height: clamp(14px, 3.2vw, 24px);
             border-radius: 999px;
             background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 130, 190, 0.45);
+            border: 1px solid var(--border);
             overflow: hidden;
         }
 
@@ -234,8 +255,8 @@
             height: 100%;
             width: 0%;
             border-radius: 999px;
-            background: linear-gradient(90deg, #ffb340, #ff4f8b 55%, #b44cff);
-            box-shadow: 0 0 14px rgba(255, 79, 139, 0.9), 0 0 28px rgba(180, 76, 255, 0.6);
+            background: linear-gradient(90deg, var(--g1), var(--g2), var(--g3));
+            box-shadow: 0 0 12px var(--glow);
             transition: width 1s linear;
             position: relative;
         }
@@ -268,7 +289,7 @@
             -webkit-text-fill-color: transparent;
             color: transparent;
             text-shadow: none;
-            filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85)) drop-shadow(0 0 10px rgba(255, 79, 139, 0.5));
+            filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)) drop-shadow(0 0 8px var(--glow-soft));
         }
         .exclamation { -webkit-text-fill-color: transparent; }
         .digit-place {
@@ -668,6 +689,30 @@
         // ------------------------------------------------------------
         let firstRun = true;
 
+        // Naptár-pontos felbontás: valódi évek, hónapok (a hónapok tényleges hosszával), hetek, napok
+        function addMonths(date, n) {
+            const d = new Date(date.getTime());
+            const day = d.getDate();
+            d.setDate(1);
+            d.setMonth(d.getMonth() + n);
+            const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+            d.setDate(Math.min(day, last));
+            return d;
+        }
+
+        function calendarParts(from, to) {
+            let m = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+            if (addMonths(from, m) > to) m--;
+            if (m < 0) m = 0;
+            let rem = Math.max(0, to - addMonths(from, m));
+            const days = Math.floor(rem / 86400000);   rem -= days * 86400000;
+            const hours = Math.floor(rem / 3600000);   rem -= hours * 3600000;
+            const minutes = Math.floor(rem / 60000);   rem -= minutes * 60000;
+            const seconds = Math.floor(rem / 1000);
+            return [Math.floor(m / 12), m % 12, Math.floor(days / 7), days % 7, hours, minutes, seconds];
+        }
+
+
         function updateCountdown() {
             const now = Date.now();
             const remainingMs = targetDate - now;
@@ -695,19 +740,8 @@
                 return;
             }
 
-            const msSecond = 1000, msMinute = 60000, msHour = 3600000, msDay = 86400000;
-            const msWeek = msDay * 7, msMonth = msDay * 30.4375, msYear = msMonth * 12;
+            const values = calendarParts(new Date(now), new Date(targetDate));
 
-            let t = remainingMs;
-            const values = [
-                Math.floor(t / msYear),
-                Math.floor((t %= msYear) / msMonth),
-                Math.floor((t %= msMonth) / msWeek),
-                Math.floor((t %= msWeek) / msDay),
-                Math.floor((t %= msDay) / msHour),
-                Math.floor((t %= msHour) / msMinute),
-                Math.floor((t %= msMinute) / msSecond)
-            ];
             if (ELOL_NULLAK_ELREJT) {
                 let first = values.findIndex(v => v > 0);
                 if (first < 0) first = values.length - 1;
