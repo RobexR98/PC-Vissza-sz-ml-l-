@@ -11,9 +11,9 @@
          Formátum: "June 25, 2027 00:00:00"
          ============================================================ -->
     <script>
-        const VERZIO = "v6-ev";   // ha ?debug-gal ezt látod, az új fájl fut
-        const MEGJELENES_DATUMA = "November 28, 2029 15:22:30";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
-        const KEZDO_DATUM       = "November 28, 2026 15:22:30"; // innen indul a százalékcsík (1. trailer)
+        const VERZIO = "v7-gta-zene";   // ha ?debug-gal ezt látod, az új fájl fut
+        const MEGJELENES_DATUMA = "November 28, 2029 15:2:30";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
+        const KEZDO_DATUM       = "November 28, 2026 15:2:30"; // innen indul a százalékcsík (1. trailer)
         const KEP_MAPPA         = "";                       // a képek mappája; ÜRESEN: a képek a főmappában vannak (mint a logó)
         const KEPEK             = [];                       // üresen: 1.jpg, 2.jpg, 3.png ... automatikusan; vagy pl. ["a.jpg","b.png"]
         const KEP_KIHAGY        = ["gta6_logo.png"];        // ezeket a képeket NEM használja háttérnek (pl. a logót)
@@ -21,9 +21,10 @@
         const GITHUB_FELHASZNALO = "";                      // általában üresen hagyható, a cím alapján kitalálja
         const GITHUB_REPO        = "";                      // általában üresen hagyható
         const KEP_VALTAS_MP     = 16;                       // hány másodpercenként váltson képet
-        const ZENE_1            = "zene.mp3";               // ez és a zene3 váltja egymást folyamatosan
-        const ZENE_3            = "zene3.mp3";
+        const ZENE_3            = "zene3.mp3";              // ezzel indul az első látogatáskor
+        const ZENE_1            = "zene.mp3";               // a zene3 után ez jön, aztán újra a zene3 ... (folyamatosan)
         const ZENE_2            = "zene2.mp3";              // az utolsó X percben szól (ismétlődik)
+        const ELOL_NULLAK_ELREJT = true;                    // true: a 0 értékű legnagyobb egységek (pl. ÉV, HÓNAP) eltűnnek, amíg nincs értékük; false: mindig mind látszik
         const ZENE_2_UTOLSO_PERC = 30;                      // lejárat után nem szól semmi
     </script>
 
@@ -138,8 +139,8 @@
             overflow: hidden;
             border-radius: 5px;
             background-color: rgba(0, 0, 0, 0.3);
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5), 0 0 14px rgba(255, 79, 139, 0.25);
+            border: 1px solid rgba(255, 130, 190, 0.35);
             backdrop-filter: blur(3px);
         }
 
@@ -167,7 +168,8 @@
             justify-content: center;
             gap: 10px;
             background-color: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 130, 190, 0.35);
+            box-shadow: 0 0 14px rgba(255, 79, 139, 0.2);
             padding: 8px 18px;
             border-radius: 10px;
             backdrop-filter: blur(5px);
@@ -201,7 +203,7 @@
             background: rgba(0, 0, 0, 0.25);
             backdrop-filter: blur(6px);
             -webkit-backdrop-filter: blur(6px);
-            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-top: 1px solid rgba(255, 130, 190, 0.35);
         }
 
         #progress-head {
@@ -224,7 +226,7 @@
             height: clamp(14px, 3.2vw, 24px);
             border-radius: 999px;
             background: rgba(0, 0, 0, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.25);
+            border: 1px solid rgba(255, 130, 190, 0.45);
             overflow: hidden;
         }
 
@@ -248,13 +250,15 @@
         }
         @keyframes shine { to { left: 120%; } }
 
-        /* --- GTA VI STÍLUS: az utolsó 30 percben és a megjelenés után --- */
-        body.gta-mode #main-title,
-        body.gta-mode .label,
-        body.gta-mode #date-note,
-        body.gta-mode .released-big,
-        body.gta-mode .released-small,
-        body.gta-mode .volume-control label {
+        /* --- GTA VI STÍLUS: minden felirat és szám végig ebben a stílusban --- */
+        #main-title,
+        #progress-title,
+        #progress-percent,
+        .label,
+        #date-note,
+        .released-big,
+        .released-small,
+        .volume-control label {
             font-family: Impact, 'Arial Black', Arial, sans-serif;
             letter-spacing: 2px;
             text-transform: uppercase;
@@ -266,8 +270,8 @@
             text-shadow: none;
             filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85)) drop-shadow(0 0 10px rgba(255, 79, 139, 0.5));
         }
-        body.gta-mode .exclamation { -webkit-text-fill-color: transparent; }
-        body.gta-mode .digit-place {
+        .exclamation { -webkit-text-fill-color: transparent; }
+        .digit-place {
             font-family: Impact, 'Arial Black', Arial, sans-serif;
             background: var(--gta-gradient);
             -webkit-background-clip: text;
@@ -491,53 +495,130 @@
         // ------------------------------------------------------------
         // ZENE (kattintás nélküli indítási próbálkozással)
         // ------------------------------------------------------------
-        const UNLOCK_EVENTS = ['pointerdown', 'click', 'touchstart', 'keydown', 'wheel'];
+        // A zene egy "rádió": az idő múlásával halad, akkor is, ha frissíted vagy bezárod az oldalt.
+        // Az első látogatáskor a zene3 indul az elejéről, utána minden látogatáskor ott folytatódik,
+        // ahol az adott pillanatban tartana (zene3 -> zene -> zene3 -> ...).
+        const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchend'];
+        const ROTATION = [ZENE_3, ZENE_1];
+        let rotFiles = [], rotIdx = 0;
+        let musicMode = null;                // 'rotation' | 'final' | 'off'
+        let musicToken = 0;                  // az elavult, aszinkron indítások eldobására
+        const durCache = {};
 
-        function unlockAudio() {
-            audio.play().then(() => {
-                UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
-            }).catch(() => {});
+        function getDuration(file) {
+            if (!durCache[file]) {
+                durCache[file] = new Promise(resolve => {
+                    const a = new Audio();
+                    const done = d => resolve(isFinite(d) && d > 0 ? d : 0);
+                    a.preload = 'metadata';
+                    a.onloadedmetadata = () => done(a.duration);
+                    a.onerror = () => done(0);
+                    setTimeout(() => done(0), 10000);
+                    a.src = file;
+                });
+            }
+            return durCache[file];
         }
 
-        const ROTATION = [ZENE_1, ZENE_3];   // ezek váltják egymást
-        let rotIndex = 0;
-        let musicMode = null;                // 'rotation' | 'final' | 'off'
-
-        function playFile(file, loop) {
-            currentMusicFile = file;
-            audio.src = file;
-            audio.loop = loop;
-            audio.volume = parseFloat(volumeSlider.value);
-            const p = audio.play();
-            if (p && p.catch) {
-                p.catch(() => {
-                    // a böngésző blokkolta: az első mozdulatra (érintés, gomb, görgetés) azonnal indul
-                    if (musicMode !== 'off') UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlockAudio, true));
-                });
+        function rotationStart() {
+            const key = 'gta_zene_start';
+            try {
+                const v = parseInt(localStorage.getItem(key), 10);
+                if (v > 0 && v <= Date.now()) return v;
+                const now = Date.now();
+                localStorage.setItem(key, String(now));
+                return now;
+            } catch (e) {
+                return Date.now();
             }
         }
 
+        function addUnlock() { UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlockAudio, true)); }
+        function removeUnlock() { UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true)); }
+
+        // Első érintésre/kattintásra/gombnyomásra bekapcsolja a hangot
+        function unlockAudio() {
+            if (musicMode === 'off') { removeUnlock(); return; }
+            audio.muted = false;
+            const p = audio.paused && audio.getAttribute('src') ? audio.play() : Promise.resolve();
+            p.then(removeUnlock).catch(() => {});
+        }
+
+        // Hanggal próbál indulni; ha a böngésző nem engedi, némán elindul (ez engedélyezett),
+        // és az első mozdulatra megszólal, pontosan ott, ahol a zenének tartania kell.
+        function tryPlay() {
+            audio.muted = false;
+            const p = audio.play();
+            if (!p || !p.catch) return;
+            p.catch(() => {
+                if (musicMode === 'off') return;
+                audio.muted = true;
+                audio.play().catch(() => {});
+                addUnlock();
+            });
+        }
+
+        function playAt(file, offset, loop) {
+            const my = ++musicToken;
+            audio.loop = loop;
+            audio.volume = parseFloat(volumeSlider.value);
+            audio.src = file;
+            audio.addEventListener('loadedmetadata', () => {
+                if (my !== musicToken) return;
+                if (offset > 0.5) { try { audio.currentTime = offset; } catch (e) {} }
+            }, { once: true });
+            tryPlay();
+        }
+
+        async function startRotation(my) {
+            const durs = await Promise.all(ROTATION.map(getDuration));
+            if (my !== musicToken) return;
+            const valid = ROTATION.map((f, i) => ({ f, d: durs[i] })).filter(x => x.d > 0);
+            if (valid.length === 0) {
+                rotFiles = ROTATION.slice(); rotIdx = 0;
+                playAt(rotFiles[0], 0, false);
+                return;
+            }
+            rotFiles = valid.map(x => x.f);
+            const total = valid.reduce((a, x) => a + x.d, 0);
+            let pos = ((Date.now() - rotationStart()) / 1000) % total;
+            let i = 0;
+            while (i < valid.length - 1 && pos >= valid[i].d) { pos -= valid[i].d; i++; }
+            rotIdx = i;
+            dbg('Zene: ' + valid[i].f + ' @ ' + Math.round(pos) + ' mp');
+            playAt(valid[i].f, pos, false);
+        }
+
+        async function startFinal(my) {
+            const d = await getDuration(ZENE_2);
+            if (my !== musicToken) return;
+            let pos = 0;
+            if (d > 0) pos = (((Date.now() - (targetDate - ZENE_2_UTOLSO_PERC * 60000)) / 1000) % d + d) % d;
+            dbg('Zene: ' + ZENE_2 + ' @ ' + Math.round(pos) + ' mp');
+            playAt(ZENE_2, pos, true);
+        }
+
         function stopMusic() {
-            UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+            musicToken++;
+            removeUnlock();
             audio.pause();
             audio.removeAttribute('src');
             audio.load();
-            currentMusicFile = null;
         }
 
         function setMusicMode(mode) {
             if (musicMode === mode) return;
             musicMode = mode;
-            if (mode === 'rotation') playFile(ROTATION[rotIndex], false);
-            else if (mode === 'final') playFile(ZENE_2, true);
+            if (mode === 'rotation') startRotation(++musicToken);
+            else if (mode === 'final') startFinal(++musicToken);
             else stopMusic();
         }
 
-        // amikor véget ér egy szám, jön a másik (zene -> zene3 -> zene -> ...)
+        // amikor véget ér egy szám, jön a másik
         audio.addEventListener('ended', () => {
-            if (musicMode !== 'rotation') return;
-            rotIndex = (rotIndex + 1) % ROTATION.length;
-            playFile(ROTATION[rotIndex], false);
+            if (musicMode !== 'rotation' || rotFiles.length === 0) return;
+            rotIdx = (rotIdx + 1) % rotFiles.length;
+            playAt(rotFiles[rotIdx], 0, false);
         });
 
         volumeSlider.addEventListener('input', e => audio.volume = parseFloat(e.target.value));
@@ -552,7 +633,7 @@
 
         function initializeCountdownStructure() {
             countdownEl.innerHTML = UNITS.map((label, i) => `
-                <div class="time-unit">
+                <div class="time-unit" id="unit${i}">
                     <div class="digit-container">
                         ${createFlipDigitHTML('u' + i + 't')}${createFlipDigitHTML('u' + i + 'o')}
                     </div>
@@ -627,6 +708,14 @@
                 Math.floor((t %= msHour) / msMinute),
                 Math.floor((t %= msMinute) / msSecond)
             ];
+            if (ELOL_NULLAK_ELREJT) {
+                let first = values.findIndex(v => v > 0);
+                if (first < 0) first = values.length - 1;
+                UNITS.forEach((_, i) => {
+                    const u = document.getElementById('unit' + i);
+                    if (u) u.style.display = i < first ? 'none' : '';
+                });
+            }
             setValues(values, firstRun);
             firstRun = false;
 
@@ -656,7 +745,7 @@
 
         // Újrapróbálkozás, ha az oldal teljesen betöltődött
         window.addEventListener('load', () => {
-            if (audio.paused && musicMode && musicMode !== 'off') audio.play().catch(() => {});
+            if (audio.paused && musicMode && musicMode !== 'off' && audio.getAttribute('src')) tryPlay();
         });
     </script>
 </body>
