@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚨 GTA VI Visszaszámláló 🚨</title>
+
+    <!-- ============================================================
+         BEÁLLÍTÁSOK – ITT ÁTÍRHATOD A DÁTUMOT (ez van legfelül)
+         Üresen hagyva: "hivatalos bejelentésre várunk"
+         Formátum: "June 25, 2027 00:00:00"
+         ============================================================ -->
+    <script>
+        const VERZIO = "v5-mappa-nelkul";   // ha ?debug-gal ezt látod, az új fájl fut
+        const MEGJELENES_DATUMA = "November 28, 2026 15:2:30";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
+        const KEZDO_DATUM       = "November 28, 2026 12:2:30"; // innen indul a százalékcsík (1. trailer)
+        const KEP_MAPPA         = "";                       // a képek mappája; ÜRESEN: a képek a főmappában vannak (mint a logó)
+        const KEPEK             = [];                       // üresen: 1.jpg, 2.jpg, 3.png ... automatikusan; vagy pl. ["a.jpg","b.png"]
+        const KEP_KIHAGY        = ["gta6_logo.png"];        // ezeket a képeket NEM használja háttérnek (pl. a logót)
+        const KEP_KEVERES       = true;                     // véletlen sorrend (false: névsor szerint)
+        const GITHUB_FELHASZNALO = "";                      // általában üresen hagyható, a cím alapján kitalálja
+        const GITHUB_REPO        = "";                      // általában üresen hagyható
+        const KEP_VALTAS_MP     = 16;                        // hány másodpercenként váltson képet
+        const ZENE_1            = "zene.mp3";               // ez és a zene3 váltja egymást folyamatosan
+        const ZENE_3            = "zene3.mp3";
+        const ZENE_2            = "zene2.mp3";              // az utolsó X percben szól (ismétlődik)
+        const ZENE_2_UTOLSO_PERC = 30;                      // lejárat után nem szól semmi
+    </script>
+
+    <style>
+        :root {
+            --pink: #e066ff;
+            --gta-gradient: linear-gradient(180deg, #ffb340 0%, #ff4f8b 55%, #b44cff 100%);
+            --dw: clamp(17px, 5.4vw, 40px);   /* számjegy szélesség */
+            --dh: calc(var(--dw) * 1.5);      /* számjegy magasság */
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body { margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            color: #ffffff;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: #000;
+            overflow-x: hidden;
+        }
+
+        /* --- KÉPVÁLTÓ HÁTTÉR --- */
+        .bg-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: 0;
+            transition: opacity 1.6s ease-in-out;
+        }
+        .bg-layer.on { opacity: 1; }
+
+        #bg-shade {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.1) 40%, rgba(0,0,0,0.55) 100%);
+            pointer-events: none;
+        }
+
+        /* --- TARTALOM --- */
+        #content {
+            position: relative;
+            z-index: 3;
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: clamp(16px, 4vh, 50px) 12px 130px 12px;
+        }
+
+        .gta-logo {
+            height: clamp(70px, 18vh, 150px);
+            max-width: 80vw;
+            width: auto;
+            display: block;
+            margin: 0 auto clamp(10px, 2vh, 20px) auto;
+        }
+
+        #main-title {
+            font-size: clamp(1.15em, 4.6vw, 2.2em);
+            font-weight: bold;
+            color: #ffffff;
+            margin: 0 auto 8px auto;
+            padding: 6px 10px;
+            text-shadow: 0 0 15px rgba(0, 0, 0, 0.9);
+        }
+        .exclamation { color: var(--pink); }
+
+        #date-note {
+            margin: 0 0 clamp(14px, 3vh, 30px) 0;
+            font-size: clamp(0.8em, 2.6vw, 1.1em);
+            color: #ffd27a;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0,0,0,0.9);
+            letter-spacing: 1px;
+        }
+
+        /* --- SZÁMLÁLÓ --- */
+        #countdown {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: clamp(8px, 1.8vw, 20px);
+            max-width: 100%;
+        }
+
+        .time-unit { display: flex; flex-direction: column; align-items: center; }
+
+        .digit-container { display: flex; gap: 3px; }
+
+        .label {
+            font-size: clamp(9px, 1.7vw, 16px);
+            color: var(--pink);
+            text-transform: uppercase;
+            margin-top: 8px;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0, 0, 0, 0.9);
+        }
+
+        .flip-digit {
+            position: relative;
+            width: var(--dw);
+            height: var(--dh);
+            overflow: hidden;
+            border-radius: 5px;
+            background-color: rgba(0, 0, 0, 0.3);
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(3px);
+        }
+
+        .flip-card {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%;
+            transition: transform 0.6s ease-in-out;
+        }
+
+        .digit-place {
+            height: var(--dh);
+            line-height: var(--dh);
+            font-size: calc(var(--dh) * 0.8);
+            font-weight: bold;
+            color: var(--pink);
+            text-shadow: 2px 2px 8px rgba(0, 0, 0, 1);
+        }
+
+        /* --- HANGERŐ (átlátszó) --- */
+        .volume-control {
+            margin-top: clamp(14px, 3vh, 26px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 8px 18px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            color: #fff;
+            font-size: clamp(12px, 3vw, 16px);
+        }
+        .volume-control input[type="range"] { width: clamp(100px, 30vw, 150px); cursor: pointer; accent-color: #ff4f8b; }
+
+        /* --- MEGJELENT FELIRAT --- */
+        .released-big {
+            font-size: clamp(1.6em, 7vw, 2.8em);
+            font-weight: bold;
+            color: var(--pink);
+            text-shadow: 0 0 15px rgba(0,0,0,0.9);
+        }
+        .released-small {
+            margin-top: 12px;
+            font-size: clamp(1.1em, 4.5vw, 1.8em);
+            font-weight: bold;
+            color: #ffffff;
+            text-shadow: 0 0 12px rgba(0,0,0,0.9);
+        }
+
+        /* --- SZÁZALÉKOS ÁLLAPOTCSÍK (legalul) --- */
+        #progress-wrap {
+            position: fixed;
+            left: 0; right: 0; bottom: 0;
+            z-index: 4;
+            padding: 10px clamp(10px, 4vw, 40px) calc(14px + env(safe-area-inset-bottom, 0px)) clamp(10px, 4vw, 40px);
+            background: rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        #progress-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 6px;
+            font-family: Impact, 'Arial Black', Arial, sans-serif;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-size: clamp(11px, 2.8vw, 18px);
+            text-shadow: 0 0 10px rgba(0,0,0,0.9);
+        }
+        #progress-title { color: #ffd27a; }
+        #progress-percent { color: #ff6fa8; font-size: 1.3em; }
+
+        #progress-track {
+            position: relative;
+            width: 100%;
+            height: clamp(14px, 3.2vw, 24px);
+            border-radius: 999px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #ffb340, #ff4f8b 55%, #b44cff);
+            box-shadow: 0 0 14px rgba(255, 79, 139, 0.9), 0 0 28px rgba(180, 76, 255, 0.6);
+            transition: width 1s linear;
+            position: relative;
+        }
+        /* mozgó fény a csíkon */
+        #progress-fill::after {
+            content: "";
+            position: absolute;
+            top: 0; bottom: 0; left: -40%;
+            width: 40%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+            animation: shine 2.6s linear infinite;
+        }
+        @keyframes shine { to { left: 120%; } }
+
+        /* --- GTA VI STÍLUS: az utolsó 30 percben és a megjelenés után --- */
+        body.gta-mode #main-title,
+        body.gta-mode .label,
+        body.gta-mode #date-note,
+        body.gta-mode .released-big,
+        body.gta-mode .released-small,
+        body.gta-mode .volume-control label {
+            font-family: Impact, 'Arial Black', Arial, sans-serif;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: var(--gta-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            text-shadow: none;
+            filter: drop-shadow(0 2px 6px rgba(0,0,0,0.85)) drop-shadow(0 0 10px rgba(255, 79, 139, 0.5));
+        }
+        body.gta-mode .exclamation { -webkit-text-fill-color: transparent; }
+        body.gta-mode .digit-place {
+            font-family: Impact, 'Arial Black', Arial, sans-serif;
+            background: var(--gta-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            text-shadow: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Háttérképek (két réteg a lágy átúszáshoz) -->
+    <div id="bgA" class="bg-layer"></div>
+    <div id="bgB" class="bg-layer"></div>
+    <div id="bg-shade"></div>
+
+    <div id="content">
+        <div class="logo-container">
+            <img src="gta6_logo.png" alt="GTA VI Logo" class="gta-logo">
+        </div>
+
+        <h1 id="main-title">
+            PC-s megjelenésig hátralévő idő<span class="exclamation">!</span>
+        </h1>
+
+        <p id="date-note"></p>
+
+        <div id="countdown"></div>
+
+        <div class="volume-control">
+            <label for="volume">Hangerő:</label>
+            <input type="range" id="volume" min="0" max="1" step="0.01" value="0.2">
+        </div>
+    </div>
+
+    <!-- Százalékos állapotcsík legalul -->
+    <div id="progress-wrap">
+        <div id="progress-head">
+            <span id="progress-title">PC-s megjelenés felé</span>
+            <span id="progress-percent">0.00%</span>
+        </div>
+        <div id="progress-track"><div id="progress-fill"></div></div>
+    </div>
+
+    <div id="debug" style="display:none;position:fixed;top:6px;left:6px;z-index:99;max-width:90vw;padding:6px 10px;background:rgba(0,0,0,0.75);color:#7CFC7C;font:12px/1.4 monospace;text-align:left;white-space:pre-wrap;border-radius:6px;"></div>
+
+    <audio id="background-music" preload="auto"></audio>
+
+    <script>
+        // ------------------------------------------------------------
+        // ALAP ADATOK
+        // ------------------------------------------------------------
+        const targetDate = MEGJELENES_DATUMA.trim() ? new Date(MEGJELENES_DATUMA).getTime() : NaN;
+        const startDate  = new Date(KEZDO_DATUM).getTime();
+        const hasTarget  = !isNaN(targetDate);
+
+        const audio          = document.getElementById('background-music');
+        const volumeSlider   = document.getElementById('volume');
+        const countdownEl    = document.getElementById('countdown');
+        const dateNote       = document.getElementById('date-note');
+        const progressFill   = document.getElementById('progress-fill');
+        const progressPercent= document.getElementById('progress-percent');
+        const progressTitle  = document.getElementById('progress-title');
+
+        const UNITS = ["HÓNAP", "HÉT", "NAP", "ÓRA", "PERC", "MÁSODPERC"];
+        let previousValues = {};
+        let interval = null;
+        let currentMusicFile = null;
+        let released = false;
+
+        // ------------------------------------------------------------
+        // HIBAKERESŐ KIJELZÉS: add a cím végére, hogy ?debug
+        // ------------------------------------------------------------
+        const DEBUG = /[?&]debug/.test(location.search);
+        function dbg(msg) {
+            console.log('[GTA]', msg);
+            if (!DEBUG) return;
+            const d = document.getElementById('debug');
+            d.style.display = 'block';
+            d.textContent += msg + '\n';
+        }
+
+        // ------------------------------------------------------------
+        // KÉPVÁLTÓ HÁTTÉR
+        // ------------------------------------------------------------
+        const layers = [document.getElementById('bgA'), document.getElementById('bgB')];
+        let topLayer = 0, imgIndex = 0, slideshowStarted = false;
+        const images = [];
+
+        function showImage(url) {
+            const next = layers[1 - topLayer];
+            next.style.backgroundImage = `url("${url}")`;
+            next.classList.add('on');
+            layers[topLayer].classList.remove('on');
+            topLayer = 1 - topLayer;
+        }
+
+        function startSlideshow() {
+            if (slideshowStarted) return;
+            slideshowStarted = true;
+            showImage(images[0]);
+            setInterval(() => {
+                if (images.length < 2) return;
+                imgIndex = (imgIndex + 1) % images.length;
+                const url = images[imgIndex];
+                const pre = new Image();
+                pre.onload = () => showImage(url);
+                pre.onerror = () => {};
+                pre.src = url;
+            }, KEP_VALTAS_MP * 1000);
+        }
+
+        function probe(url) {
+            return new Promise(resolve => {
+                const im = new Image();
+                im.onload = () => resolve(url);
+                im.onerror = () => resolve(null);
+                im.src = url;
+            });
+        }
+
+        function shuffle(a) {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function detectGithub() {
+            let owner = GITHUB_FELHASZNALO, repo = GITHUB_REPO;
+            const host = location.hostname;
+            if (host.endsWith('.github.io')) {
+                if (!owner) owner = host.split('.')[0];
+                if (!repo) repo = location.pathname.split('/')[1] || (owner + '.github.io');
+            }
+            return (owner && repo) ? { owner, repo } : null;
+        }
+
+        // A repository összes fájlját lekérdezi a GitHub nyilvános API-jától, így nem kell nevet megadni.
+        // Először a megadott mappában keres; ha az nincs meg, a repository összes képét használja
+        // (a gta6_logo.png kivételével).
+        async function listFromGithub() {
+            const gh = detectGithub();
+            if (!gh) { dbg('Nem github.io cím, a GitHub-lista kihagyva'); return null; }
+            dbg('Repository: ' + gh.owner + '/' + gh.repo);
+
+            const cacheKey = 'gta_kepek2_' + gh.owner + '_' + gh.repo;
+            try {
+                const c = JSON.parse(localStorage.getItem(cacheKey));
+                if (c && c.urls && c.urls.length && Date.now() - c.t < 600000) {
+                    dbg('Lista a böngésző tárolójából: ' + c.urls.length + ' kép');
+                    return c.urls;
+                }
+            } catch (e) {}
+
+            const imgRe = /\.(jpe?g|png|webp|gif|avif)$/i;
+            const folderNorm = KEP_MAPPA.replace(/^\/+|\/+$/g, '').normalize('NFC').toLowerCase();
+
+            for (const ref of ['HEAD', 'main', 'master']) {
+                try {
+                    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}/git/trees/${ref}?recursive=1`);
+                    dbg('GitHub API (' + ref + '): ' + res.status);
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    const skip = KEP_KIHAGY.map(n => n.normalize('NFC').toLowerCase());
+                    const files = (data.tree || [])
+                        .filter(f => f.type === 'blob' && imgRe.test(f.path))
+                        .map(f => f.path)
+                        .filter(f => !skip.includes(f.split('/').pop().normalize('NFC').toLowerCase()));
+                    dbg('Képfájl a repository-ban összesen: ' + files.length);
+
+                    let picked = folderNorm ? files.filter(f => f.normalize('NFC').toLowerCase().startsWith(folderNorm + '/')) : [];
+                    if (picked.length) {
+                        dbg('Képek a(z) "' + KEP_MAPPA + '" mappában: ' + picked.length);
+                    } else {
+                        picked = files;
+                        dbg('Nincs megadott mappa (vagy üres), a repository összes képe használva: ' + picked.length);
+                    }
+                    if (picked.length) {
+                        const urls = picked.map(f => f.split('/').map(encodeURIComponent).join('/'));
+                        try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), urls })); } catch (e) {}
+                        return urls;
+                    }
+                } catch (e) {
+                    dbg('Hiba: ' + e);
+                }
+            }
+            return null;
+        }
+
+        async function loadImages() {
+            dbg('Verzió: ' + VERZIO);
+            const base = KEP_MAPPA.replace(/^\/+|\/+$/g, '') ? KEP_MAPPA.replace(/^\/+|\/+$/g, '').split('/').map(encodeURIComponent).join('/') + '/' : '';
+
+            // 1) kézi lista, vagy 2) automatikus lista a GitHubról
+            let urls = KEPEK.length ? KEPEK.map(f => base + encodeURIComponent(f)) : await listFromGithub();
+            if (urls && urls.length) {
+                urls = urls.slice();
+                if (KEP_KEVERES && !KEPEK.length) shuffle(urls);
+                urls.forEach(u => images.push(u));
+                dbg('Háttérképek betöltve: ' + images.length + ' db, első: ' + images[0]);
+                startSlideshow();
+                return;
+            }
+
+            // 3) tartalék: számozott fájlok keresése (1.jpg, 2.jpg, 3.png ...)
+            dbg('Tartalék: számozott képek keresése');
+            const exts = ['jpg', 'jpeg', 'png', 'webp', 'JPG', 'PNG'];
+            for (let n = 1; n <= 300; n++) {
+                const results = await Promise.all(exts.map(e => probe(base + n + '.' + e)));
+                const found = results.find(Boolean);
+                if (!found) break;
+                images.push(found);
+                if (images.length === 1) startSlideshow();
+            }
+            if (!images.length) dbg('Nem található kép.');
+        }
+
+        // ------------------------------------------------------------
+        // ZENE (kattintás nélküli indítási próbálkozással)
+        // ------------------------------------------------------------
+        const UNLOCK_EVENTS = ['pointerdown', 'click', 'touchstart', 'keydown', 'wheel'];
+
+        function unlockAudio() {
+            audio.play().then(() => {
+                UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+            }).catch(() => {});
+        }
+
+        const ROTATION = [ZENE_1, ZENE_3];   // ezek váltják egymást
+        let rotIndex = 0;
+        let musicMode = null;                // 'rotation' | 'final' | 'off'
+
+        function playFile(file, loop) {
+            currentMusicFile = file;
+            audio.src = file;
+            audio.loop = loop;
+            audio.volume = parseFloat(volumeSlider.value);
+            const p = audio.play();
+            if (p && p.catch) {
+                p.catch(() => {
+                    // a böngésző blokkolta: az első mozdulatra (érintés, gomb, görgetés) azonnal indul
+                    if (musicMode !== 'off') UNLOCK_EVENTS.forEach(ev => document.addEventListener(ev, unlockAudio, true));
+                });
+            }
+        }
+
+        function stopMusic() {
+            UNLOCK_EVENTS.forEach(ev => document.removeEventListener(ev, unlockAudio, true));
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+            currentMusicFile = null;
+        }
+
+        function setMusicMode(mode) {
+            if (musicMode === mode) return;
+            musicMode = mode;
+            if (mode === 'rotation') playFile(ROTATION[rotIndex], false);
+            else if (mode === 'final') playFile(ZENE_2, true);
+            else stopMusic();
+        }
+
+        // amikor véget ér egy szám, jön a másik (zene -> zene3 -> zene -> ...)
+        audio.addEventListener('ended', () => {
+            if (musicMode !== 'rotation') return;
+            rotIndex = (rotIndex + 1) % ROTATION.length;
+            playFile(ROTATION[rotIndex], false);
+        });
+
+        volumeSlider.addEventListener('input', e => audio.volume = parseFloat(e.target.value));
+
+        // ------------------------------------------------------------
+        // SZÁMLÁLÓ FELÉPÍTÉSE
+        // ------------------------------------------------------------
+        function createFlipDigitHTML(id) {
+            const numbers = Array.from({ length: 10 }, (_, i) => `<div class="digit-place">${i}</div>`).join('');
+            return `<div class="flip-digit"><div class="flip-card" id="${id}">${numbers}</div></div>`;
+        }
+
+        function initializeCountdownStructure() {
+            countdownEl.innerHTML = UNITS.map((label, i) => `
+                <div class="time-unit">
+                    <div class="digit-container">
+                        ${createFlipDigitHTML('u' + i + 't')}${createFlipDigitHTML('u' + i + 'o')}
+                    </div>
+                    <div class="label">${label}</div>
+                </div>`).join('');
+        }
+
+        function updateDigit(id, newValue, instant) {
+            if (previousValues[id] === newValue) return;
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.transition = instant ? 'none' : '';
+            el.style.transform = `translateY(${newValue * -10}%)`;
+            previousValues[id] = newValue;
+        }
+
+        function setValues(values, instant) {
+            values.forEach((value, i) => {
+                updateDigit('u' + i + 't', Math.floor(value / 10), instant);
+                updateDigit('u' + i + 'o', value % 10, instant);
+            });
+        }
+
+        function setProgress(percent) {
+            const p = Math.max(0, Math.min(100, percent));
+            progressFill.style.width = p + '%';
+            progressPercent.textContent = p.toFixed(2) + '%';
+        }
+
+        // ------------------------------------------------------------
+        // FŐ FRISSÍTÉS
+        // ------------------------------------------------------------
+        let firstRun = true;
+
+        function updateCountdown() {
+            const now = Date.now();
+            const remainingMs = targetDate - now;
+
+            // Zene + stílus az időtől függően
+            if (remainingMs <= 0) {
+                setMusicMode('off');          // lejárt: nem szól semmi
+            } else if (remainingMs <= ZENE_2_UTOLSO_PERC * 60000) {
+                setMusicMode('final');        // utolsó 30 perc: zene2
+            } else {
+                setMusicMode('rotation');     // egyébként zene <-> zene3
+            }
+            document.body.classList.toggle('gta-mode', remainingMs <= ZENE_2_UTOLSO_PERC * 60000);
+
+            // Lejárt
+            if (remainingMs <= 0) {
+                released = true;
+                clearInterval(interval);
+                setProgress(100);
+                progressTitle.textContent = 'MEGJELENT';
+                dateNote.style.display = 'none';
+                countdownEl.innerHTML =
+                    "<div class='released-big'>🎉 MEGJELENT! 🎉</div>" +
+                    "<div class='released-small' style='width:100%'>A játék megjelent! Jó játékot!</div>";
+                return;
+            }
+
+            const msSecond = 1000, msMinute = 60000, msHour = 3600000, msDay = 86400000;
+            const msWeek = msDay * 7, msMonth = msDay * 30.4375;
+
+            let t = remainingMs;
+            const values = [
+                Math.floor(t / msMonth),
+                Math.floor((t %= msMonth) / msWeek),
+                Math.floor((t %= msWeek) / msDay),
+                Math.floor((t %= msDay) / msHour),
+                Math.floor((t %= msHour) / msMinute),
+                Math.floor((t %= msMinute) / msSecond)
+            ];
+            setValues(values, firstRun);
+            firstRun = false;
+
+            // Százalékcsík: a kezdő dátumtól a megjelenésig
+            const total = targetDate - startDate;
+            setProgress(total > 0 ? ((now - startDate) / total) * 100 : 0);
+        }
+
+        // ------------------------------------------------------------
+        // INDÍTÁS
+        // ------------------------------------------------------------
+        initializeCountdownStructure();
+        loadImages();
+
+        if (hasTarget) {
+            dateNote.style.display = 'none';
+            updateCountdown();
+            interval = setInterval(updateCountdown, 1000);
+        } else {
+            // Nincs még hivatalos dátum
+            setValues([0, 0, 0, 0, 0, 0], true);
+            dateNote.textContent = 'A hivatalos megjelenési dátum bejelentésre vár';
+            progressTitle.textContent = 'Hivatalos bejelentésre várunk';
+            setProgress(0);
+            setMusicMode('rotation');
+        }
+
+        // Újrapróbálkozás, ha az oldal teljesen betöltődött
+        window.addEventListener('load', () => {
+            if (audio.paused && musicMode && musicMode !== 'off') audio.play().catch(() => {});
+        });
+    </script>
+</body>
+</html>
