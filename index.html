@@ -11,8 +11,8 @@
          Formátum: "June 25, 2027 00:00:00"
          ============================================================ -->
     <script>
-        const VERZIO = "v8-szin-naptar";   // ha ?debug-gal ezt látod, az új fájl fut
-        const MEGJELENES_DATUMA = "December 03, 2026 01:30:55";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
+        const VERZIO = "v9-zene-final-3";   // ha ?debug-gal ezt látod, az új fájl fut
+        const MEGJELENES_DATUMA = "December 03, 2026 03:30:55";                       // <-- IDE ÍRD A HIVATALOS DÁTUMOT
         const KEZDO_DATUM       = "November 28, 2026 12:2:30"; // innen indul a százalékcsík (1. trailer)
         const KEP_MAPPA         = "";                       // a képek mappája; ÜRESEN: a képek a főmappában vannak (mint a logó)
         const KEPEK             = [];                       // üresen: 1.jpg, 2.jpg, 3.png ... automatikusan; vagy pl. ["a.jpg","b.png"]
@@ -23,10 +23,12 @@
         const KEP_VALTAS_MP     = 16;                       // hány másodpercenként váltson képet
         const ZENE_3            = "zene3.mp3";              // ezzel indul az első látogatáskor
         const ZENE_1            = "zene.mp3";               // a zene3 után ez jön, aztán újra a zene3 ... (folyamatosan)
-        const ZENE_2            = "zene2.mp3";              // az utolsó X percben szól (ismétlődik)
+        const ZENE_2            = "zene2.mp3";              // az utolsó 1,5 órában szól (zene2 -> zene4 -> zene5 -> zene2 ...)
+        const ZENE_4            = "zene4.mp3";              // az utolsó 1,5 órában szól
+        const ZENE_5            = "zene5.mp3";              // az utolsó 1,5 órában szól
         const TEMA              = "naplemente";             // színek: "naplemente", "neon", "vice" (rózsaszín-türkiz), "vilagos"
         const ELOL_NULLAK_ELREJT = true;                    // true: a 0 értékű legnagyobb egységek (pl. ÉV, HÓNAP) eltűnnek, amíg nincs értékük; false: mindig mind látszik
-        const ZENE_2_UTOLSO_PERC = 30;                      // lejárat után nem szól semmi
+        const ZENE_2_UTOLSO_PERC = 90;                      // ennyi perccel a lejárat előtt indul a záró zene (90 = 1,5 óra); lejárat után nem szól semmi
 
         // ---- színtémák (a fenti TEMA alapján) ----
         const TEMAK = {
@@ -519,9 +521,12 @@
         // A zene egy "rádió": az idő múlásával halad, akkor is, ha frissíted vagy bezárod az oldalt.
         // Az első látogatáskor a zene3 indul az elejéről, utána minden látogatáskor ott folytatódik,
         // ahol az adott pillanatban tartana (zene3 -> zene -> zene3 -> ...).
+        // Az utolsó ZENE_2_UTOLSO_PERC percben a záró lista megy: zene2 -> zene4 -> zene5 -> zene2 -> ...
         const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchend'];
         const ROTATION = [ZENE_3, ZENE_1];
+        const FINAL_ROTATION = [ZENE_2, ZENE_4, ZENE_5];
         let rotFiles = [], rotIdx = 0;
+        let finFiles = [], finIdx = 0;
         let musicMode = null;                // 'rotation' | 'final' | 'off'
         let musicToken = 0;                  // az elavult, aszinkron indítások eldobására
         const durCache = {};
@@ -610,13 +615,25 @@
             playAt(valid[i].f, pos, false);
         }
 
+        // Záró szakasz: zene2 -> zene4 -> zene5 -> zene2 ... a lejárat előtti ZENE_2_UTOLSO_PERC perctől
         async function startFinal(my) {
-            const d = await getDuration(ZENE_2);
+            const durs = await Promise.all(FINAL_ROTATION.map(getDuration));
             if (my !== musicToken) return;
-            let pos = 0;
-            if (d > 0) pos = (((Date.now() - (targetDate - ZENE_2_UTOLSO_PERC * 60000)) / 1000) % d + d) % d;
-            dbg('Zene: ' + ZENE_2 + ' @ ' + Math.round(pos) + ' mp');
-            playAt(ZENE_2, pos, true);
+            const valid = FINAL_ROTATION.map((f, i) => ({ f, d: durs[i] })).filter(x => x.d > 0);
+            if (valid.length === 0) {
+                finFiles = FINAL_ROTATION.slice(); finIdx = 0;
+                playAt(finFiles[0], 0, false);
+                return;
+            }
+            finFiles = valid.map(x => x.f);
+            const total = valid.reduce((a, x) => a + x.d, 0);
+            const startMs = targetDate - ZENE_2_UTOLSO_PERC * 60000;
+            let pos = (((Date.now() - startMs) / 1000) % total + total) % total;
+            let i = 0;
+            while (i < valid.length - 1 && pos >= valid[i].d) { pos -= valid[i].d; i++; }
+            finIdx = i;
+            dbg('Zene: ' + valid[i].f + ' @ ' + Math.round(pos) + ' mp');
+            playAt(valid[i].f, pos, false);
         }
 
         function stopMusic() {
@@ -637,9 +654,13 @@
 
         // amikor véget ér egy szám, jön a másik
         audio.addEventListener('ended', () => {
-            if (musicMode !== 'rotation' || rotFiles.length === 0) return;
-            rotIdx = (rotIdx + 1) % rotFiles.length;
-            playAt(rotFiles[rotIdx], 0, false);
+            if (musicMode === 'rotation' && rotFiles.length) {
+                rotIdx = (rotIdx + 1) % rotFiles.length;
+                playAt(rotFiles[rotIdx], 0, false);
+            } else if (musicMode === 'final' && finFiles.length) {
+                finIdx = (finIdx + 1) % finFiles.length;
+                playAt(finFiles[finIdx], 0, false);
+            }
         });
 
         volumeSlider.addEventListener('input', e => audio.volume = parseFloat(e.target.value));
@@ -721,7 +742,7 @@
             if (remainingMs <= 0) {
                 setMusicMode('off');          // lejárt: nem szól semmi
             } else if (remainingMs <= ZENE_2_UTOLSO_PERC * 60000) {
-                setMusicMode('final');        // utolsó 30 perc: zene2
+                setMusicMode('final');        // utolsó 1,5 óra: zene2, zene4, zene5 felváltva
             } else {
                 setMusicMode('rotation');     // egyébként zene <-> zene3
             }
